@@ -60,6 +60,14 @@ sudo pacman -S pcsclite ccid
 sudo systemctl enable --now pcscd.socket
 ```
 
+### As a pacman package
+
+```sh
+cd packaging
+makepkg -si                       # for this machine
+CARCH=aarch64 BUDPRACHACHON_SYSROOT=~/.cache/phone-sysroot makepkg   # for the phone, then copy it over and pacman -U
+```
+
 ### Building for an aarch64 phone
 
 From an x86_64 desktop, against a copy of the phone's libraries:

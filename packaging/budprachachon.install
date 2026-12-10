@@ -1,0 +1,6 @@
+post_install() {
+  if ! systemctl is-enabled --quiet pcscd.socket 2>/dev/null; then
+    echo 'budprachachon needs the smart card service. Turn it on with:'
+    echo '  sudo systemctl enable --now pcscd.socket'
+  fi
+}

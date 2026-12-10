@@ -1,0 +1,56 @@
+# Maintainer: Nutchanon Ninyawee <me@nutchanon.org>
+#
+# Build for this machine:        makepkg -si
+# Build for an aarch64 phone from an x86_64 desktop (see the README for the sysroot):
+#   CARCH=aarch64 BUDPRACHACHON_SYSROOT=~/.cache/phone-sysroot makepkg
+#
+# cargo comes from rustup (the repo pins its toolchain in rust-toolchain.toml),
+# so it is not listed in makedepends.
+
+pkgname=budprachachon
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Shows what is on a Thai national ID card (บัตรประชาชน), from a smart card reader'
+arch=('x86_64' 'aarch64')
+url='https://github.com/ninyawee/budprachachon'
+license=('ISC')
+depends=(
+  'glibc' 'libgcc'
+  'pcsclite' 'ccid'
+  'wayland' 'libxcb' 'libxkbcommon' 'libxkbcommon-x11'
+  'vulkan-icd-loader' 'fontconfig'
+  'noto-fonts' # Noto Sans Thai
+)
+makedepends=('git' 'clang' 'llvm' 'pkgconf')
+install=budprachachon.install
+# Stripped by hand below: the host's strip cannot read a cross-built binary.
+options=('!strip' '!debug' '!lto')
+source=("git+https://github.com/ninyawee/budprachachon.git#tag=v$pkgver")
+sha256sums=('SKIP')
+
+prepare() {
+  cd "$pkgname"
+  cargo fetch --locked
+}
+
+build() {
+  cd "$pkgname"
+  if [[ $CARCH == "$(uname -m)" ]]; then
+    cargo build --release --frozen -p budprachachon-gpui
+    cp target/release/budprachachon "$srcdir/budprachachon.bin"
+  else
+    # makepkg's flags are for the host's CPU.
+    unset CFLAGS CXXFLAGS LDFLAGS RUSTFLAGS
+    tools/build-aarch64.sh "${BUDPRACHACHON_SYSROOT:?set it to a copy of the phone's /usr}" --release --frozen
+    cp "target/$CARCH-unknown-linux-gnu/release/budprachachon" "$srcdir/budprachachon.bin"
+  fi
+  llvm-strip "$srcdir/budprachachon.bin"
+}
+
+package() {
+  cd "$pkgname"
+  install -Dm755 "$srcdir/budprachachon.bin" "$pkgdir/usr/bin/budprachachon"
+  install -Dm644 dist/org.ninyawee.budprachachon.desktop -t "$pkgdir/usr/share/applications/"
+  install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"
+  install -Dm644 README.md -t "$pkgdir/usr/share/doc/$pkgname/"
+}
