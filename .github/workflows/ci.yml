@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libpcsclite-dev
+      - run: rustup show
+      - run: cargo fmt --all --check
+      - run: cargo clippy -p budprachachon --all-features --all-targets -- -D warnings
+      - run: cargo test -p budprachachon --all-features
+      # The core must keep building for the browser.
+      - run: cargo build -p budprachachon --target wasm32-unknown-unknown --features mock,serde
+
+  desktop:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: >
+          sudo apt-get update && sudo apt-get install -y
+          libpcsclite-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev
+          libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev
+          libasound2-dev libssl-dev libvulkan-dev
+      - run: rustup show
+      - run: cargo clippy -p budprachachon-gpui -- -D warnings

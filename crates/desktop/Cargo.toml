@@ -1,0 +1,18 @@
+[package]
+name = "budprachachon-gpui"
+version = "0.1.0"
+edition = "2024"
+description = "Touch app that shows what is on a Thai national ID card, for Omarchy Mobile and other Linux phones"
+license = "ISC"
+repository = "https://github.com/ninyawee/budprachachon"
+publish = false
+
+[[bin]]
+name = "budprachachon"
+path = "src/main.rs"
+
+[dependencies]
+budprachachon = { path = "../core", features = ["mock"] }
+gpui = "0.3"
+gpui_platform = { version = "0.3", features = ["wayland", "x11"] }
+async-channel = "2"

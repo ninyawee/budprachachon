@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=บัตรประชาชน
+GenericName=Thai ID card reader
+Comment=Show what is on a Thai national ID card
+Exec=budprachachon
+Icon=contact-new
+Terminal=false
+Categories=Utility;
+StartupWMClass=org.ninyawee.budprachachon

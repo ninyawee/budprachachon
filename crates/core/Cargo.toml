@@ -1,0 +1,39 @@
+[package]
+name = "budprachachon"
+version = "0.1.0"
+edition = "2024"
+description = "Read Thai national ID cards (บัตรประชาชน) from a smart card reader"
+license = "ISC"
+repository = "https://github.com/ninyawee/budprachachon"
+readme = "../../README.md"
+keywords = ["thai", "id-card", "smartcard", "pcsc", "thailand"]
+categories = ["hardware-support"]
+
+[features]
+default = ["pcsc"]
+# PC/SC backend (pcsc-lite on Linux, WinSCard on Windows, CryptoTokenKit on macOS).
+pcsc = ["dep:pcsc"]
+# A simulated card, for tests and demos without hardware.
+mock = []
+serde = ["dep:serde"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"], optional = true }
+
+# PC/SC needs a native smart card service; the browser has none.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+pcsc = { version = "2.9", optional = true }
+
+[dev-dependencies]
+budprachachon = { path = ".", features = ["mock"] }
+
+[[example]]
+name = "read"
+required-features = ["pcsc"]
+
+[package.metadata.docs.rs]
+all-features = true
+
+[[example]]
+name = "watch"
+required-features = ["pcsc"]
