@@ -1,8 +1,10 @@
 [Desktop Entry]
 Type=Application
-Name=บัตรประชาชน
+Name=Budprachachon
+Name[th]=บัตรประชาชน
 GenericName=Thai ID card reader
 Comment=Show what is on a Thai national ID card
+Keywords=thai;id;card;citizen;smartcard;บัตรประชาชน;
 Exec=budprachachon
 Icon=contact-new
 Terminal=false
