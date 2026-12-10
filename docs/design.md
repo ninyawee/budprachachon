@@ -16,21 +16,30 @@ Written 2026-12-10. Update it when a decision changes.
 | Copy one value (usually the ID number) into another app | most uses |
 | Sort out a reader or service that is not ready | rarely |
 
+## Rules from corrections
+
+- 2026-12-10, Ben: "lean but not usable for real world"; people copy part of a field, drag to select, and need to see the card. Rule: every value on screen is something to copy from, whole or in part, and the parts offered are the ones forms ask for. The question that would have caught it: "what exactly does the person paste, and into what box?"
+
 ## Decisions
 
-- One screen. With no card it says the one thing to do next; with a card it shows the card.
-- The ID number is the largest thing on the card screen. Tapping it copies the bare 13 digits; every other row copies what it shows.
-- Text appears as soon as it is read (well under a second). The photo takes longer and shows its progress in its own frame until it is there.
-- Pulling the card clears the screen. What is shown is always the card in the reader, and nobody's details stay up after they take their card back.
-- Cards that are not Thai ID cards are ignored without comment; a security key left plugged in must not raise an error.
+- The card is drawn at the top in the layout of the real one, as a stand-in to check against the plastic. It is not a copy of the artwork.
+- Each fact is a row: its value, then chips for its parts. Tap the value to copy all of it, drag (mouse) to copy a stretch, tap a chip to copy one part. A chip shows a small caption and the bare value it copies.
+- Address chips drop the label word (แขวงสีลม gives สีลม), because form boxes are already labelled.
+- Dates offer dd/mm/yyyy in พ.ศ. and ค.ศ., and ISO. The birth date also offers the age.
+- The ID number row shows the dashed form; its chip gives the 13 bare digits.
+- The bottom bar always shows what the last action put on the clipboard, then "copy everything" and "save photo". "Save photo" is greyed with its reason while the photo is still being read.
+- A card that was read stays on screen after it leaves the reader, marked as removed, with a "clear" button. (Guess: the card goes back to its owner before the form is finished.) An unfinished read is dropped.
+- The laser ID from the back of the card is shown; e-KYC forms ask for it.
+- Cards that are not Thai ID cards are ignored without comment.
 - Light and dark follow the system.
 
 ## Not built
 
-- Saving or sharing the photo, history of past cards, health data and laser ID on screen (the library reads both).
+- History of past cards, health data on screen (the library reads it), copying the photo to the clipboard.
 
 ## Checks
 
-- Seen rendered on an x86_64 Omarchy desktop at 412 × 892: waiting, reading, card with photo arriving, card complete, service down; and a real card.
-- Tap to copy: built, not exercised by a real tap.
-- Pixel 5: the app starts and opens a 360 × 692 window; the screen was locked, so nothing was seen.
+- Tests drive the real view: tap a value, tap chips, drag across a value, copy everything, hand the card back and clear.
+- Seen rendered on an x86_64 Omarchy desktop at 412 wide with the simulated card.
+- Not seen: this version with a real card; anything on the Pixel 5 (its screen was locked).
+- Finger drag on a touch screen scrolls instead of selecting; chips cover partial copying there.

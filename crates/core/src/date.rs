@@ -31,6 +31,10 @@ const MONTHS_SHORT: [&str; 12] = [
     "ธ.ค.",
 ];
 
+const MONTHS_ENGLISH: [&str; 12] = [
+    "Jan.", "Feb.", "Mar.", "Apr.", "May", "Jun.", "Jul.", "Aug.", "Sep.", "Oct.", "Nov.", "Dec.",
+];
+
 impl ThaiDate {
     /// Parses the card's `YYYYMMDD` form, with the year in Buddhist Era.
     pub fn parse(raw: &str) -> Option<Self> {
@@ -94,6 +98,33 @@ impl ThaiDate {
         years
     }
 
+    /// `15/01/2538`: day, month, Buddhist Era year, as Thai forms ask for it.
+    pub fn dmy_be(&self) -> String {
+        format!("{:02}/{:02}/{:04}", self.day, self.month, self.year_be)
+    }
+
+    /// `15/01/1995`: day, month, Gregorian year.
+    pub fn dmy_ce(&self) -> String {
+        format!("{:02}/{:02}/{:04}", self.day, self.month, self.year_ce())
+    }
+
+    /// The English line printed on the card: `15 Jan. 1995`.
+    pub fn english(&self) -> String {
+        if self.is_lifetime() {
+            return "LIFELONG".to_owned();
+        }
+        let mut out = String::new();
+        if self.day != 0 {
+            out.push_str(&format!("{} ", self.day));
+        }
+        if self.month != 0 {
+            out.push_str(MONTHS_ENGLISH[self.month as usize - 1]);
+            out.push(' ');
+        }
+        out.push_str(&self.year_ce().to_string());
+        out
+    }
+
     /// Gregorian ISO form, `1995-01-15`. Unknown parts show as `00`.
     pub fn iso(&self) -> String {
         format!("{:04}-{:02}-{:02}", self.year_ce(), self.month, self.day)
@@ -144,6 +175,9 @@ mod tests {
         assert_eq!(date.year_ce(), 1995);
         assert_eq!(date.to_string(), "15 ม.ค. 2538");
         assert_eq!(date.iso(), "1995-01-15");
+        assert_eq!(date.dmy_be(), "15/01/2538");
+        assert_eq!(date.dmy_ce(), "15/01/1995");
+        assert_eq!(date.english(), "15 Jan. 1995");
     }
 
     #[test]

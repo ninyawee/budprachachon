@@ -177,6 +177,48 @@ impl Address {
         a
     }
 
+    /// The non-empty parts in card order, each split into its label word
+    /// and the bare value a form field wants: `ตำบลบางรัก` gives `ตำบล` and
+    /// `บางรัก`, `หมู่ที่ 4` gives `หมู่ที่` and `4`.
+    pub fn fields(&self) -> Vec<AddressField<'_>> {
+        const KINDS: [(&str, &[&str]); 8] = [
+            ("เลขที่", &[]),
+            ("หมู่ที่", &["หมู่ที่", "หมู่"]),
+            ("ตรอก", &["ตรอก"]),
+            ("ซอย", &["ซอย"]),
+            ("ถนน", &["ถนน"]),
+            ("ตำบล", &["ตำบล", "แขวง"]),
+            ("อำเภอ", &["อำเภอ", "เขต"]),
+            ("จังหวัด", &["จังหวัด"]),
+        ];
+        let texts = [
+            &self.house_no,
+            &self.moo,
+            &self.trok,
+            &self.soi,
+            &self.road,
+            &self.subdistrict,
+            &self.district,
+            &self.province,
+        ];
+        let mut fields = Vec::new();
+        for ((kind, labels), text) in KINDS.into_iter().zip(texts) {
+            if text.is_empty() {
+                continue;
+            }
+            let found = labels
+                .iter()
+                .find_map(|label| text.strip_prefix(label).map(|rest| (*label, rest.trim())));
+            // A part made only of its label word (rare, but seen) stays whole.
+            let (label, bare) = match found {
+                Some((label, rest)) if !rest.is_empty() => (label, rest),
+                _ => (kind, text.as_str()),
+            };
+            fields.push(AddressField { label, bare, text });
+        }
+        fields
+    }
+
     fn parts(&self) -> impl Iterator<Item = &str> {
         [
             &self.house_no,
@@ -192,6 +234,18 @@ impl Address {
         .map(String::as_str)
         .filter(|p| !p.is_empty())
     }
+}
+
+/// One part of an [`Address`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AddressField<'a> {
+    /// The label word: the one on the card (`แขวง`), or the usual one when
+    /// the card gives none (`เลขที่`, `จังหวัด` for กรุงเทพมหานคร).
+    pub label: &'static str,
+    /// The value without its label: `สีลม`.
+    pub bare: &'a str,
+    /// The part as written on the card: `แขวงสีลม`.
+    pub text: &'a str,
 }
 
 /// The address on one line, parts separated by spaces.
@@ -247,6 +301,17 @@ pub struct IdCard {
     pub issue_date: ThaiDate,
     pub expiry_date: ThaiDate,
     pub address: Address,
+}
+
+/// Formats a laser ID the way it is engraved on the back of the card:
+/// `ME0123456789` becomes `ME0-1234567-89`. Anything of another shape is
+/// returned as it is.
+pub fn format_laser_id(raw: &str) -> String {
+    if raw.len() == 12 && raw.is_ascii() {
+        format!("{}-{}-{}", &raw[..3], &raw[3..10], &raw[10..])
+    } else {
+        raw.to_owned()
+    }
 }
 
 impl IdCard {
@@ -311,6 +376,31 @@ mod tests {
             a.to_string(),
             "99/1 หมู่ที่ 4 ซอยสุขใจ ถนนเจริญกรุง ตำบลบางรัก อำเภอเมือง จังหวัดเชียงใหม่"
         );
+    }
+
+    #[test]
+    fn address_fields_split_label_from_value() {
+        let a = Address::parse("99/1#หมู่ที่ 4##ซอยสุขใจ#ถนนเจริญกรุง#แขวงสีลม#เขตบางรัก#กรุงเทพมหานคร");
+        let got: Vec<(&str, &str)> = a.fields().iter().map(|f| (f.label, f.bare)).collect();
+        assert_eq!(
+            got,
+            [
+                ("เลขที่", "99/1"),
+                ("หมู่ที่", "4"),
+                ("ซอย", "สุขใจ"),
+                ("ถนน", "เจริญกรุง"),
+                ("แขวง", "สีลม"),
+                ("เขต", "บางรัก"),
+                ("จังหวัด", "กรุงเทพมหานคร"),
+            ]
+        );
+        assert_eq!(a.fields()[4].text, "แขวงสีลม");
+    }
+
+    #[test]
+    fn laser_id_format() {
+        assert_eq!(format_laser_id("ME0123456789"), "ME0-1234567-89");
+        assert_eq!(format_laser_id("short"), "short");
     }
 
     #[test]

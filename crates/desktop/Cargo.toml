@@ -1,6 +1,6 @@
 [package]
 name = "budprachachon-gpui"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 description = "Touch app that shows what is on a Thai national ID card, for Omarchy Mobile and other Linux phones"
 license = "ISC"
@@ -16,3 +16,6 @@ budprachachon = { path = "../core", features = ["mock"] }
 gpui = "0.3"
 gpui_platform = { version = "0.3", features = ["wayland", "x11"] }
 async-channel = "2"
+
+[dev-dependencies]
+gpui = { version = "0.3", features = ["test-support"] }

@@ -1,6 +1,6 @@
 [package]
 name = "budprachachon"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 description = "Read Thai national ID cards (บัตรประชาชน) from a smart card reader"
 license = "ISC"

@@ -28,4 +28,5 @@ jobs:
           libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev
           libasound2-dev libssl-dev libvulkan-dev
       - run: rustup show
-      - run: cargo clippy -p budprachachon-gpui -- -D warnings
+      - run: cargo clippy -p budprachachon-gpui --all-targets -- -D warnings
+      - run: cargo test -p budprachachon-gpui

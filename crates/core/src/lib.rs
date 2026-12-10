@@ -33,6 +33,6 @@ pub mod pcsc;
 
 pub use date::ThaiDate;
 pub use error::Error;
-pub use model::{Address, Cid, Gender, IdCard, Name, Nhso};
+pub use model::{Address, AddressField, Cid, Gender, IdCard, Name, Nhso, format_laser_id};
 pub use reader::{Reader, Transport, TransportError};
 pub use tis620::decode as decode_tis620;

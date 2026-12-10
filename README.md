@@ -46,7 +46,13 @@ cargo run --example watch            # print reader and card events
 
 ## The app
 
-One column for a phone held in one hand with a USB reader attached. Insert a card and its contents appear; tap a row to copy it. Pull the card and the screen clears.
+One column, for a phone held in one hand with a USB reader attached or a desktop beside a form. Insert a card and it is drawn at the top, to check against the plastic. Below it, every fact copies three ways:
+
+- tap the value for all of it
+- drag across it with a mouse for any stretch of characters
+- tap a chip for the one part a form field wants: title, first name, last name; house number, หมู่, ซอย, ถนน, ตำบล, อำเภอ, จังหวัด without their label words; dates as `15/01/2538`, `15/01/1995` and `1995-01-15`; the ID number without dashes
+
+The bar at the bottom shows what is on the clipboard now, copies the whole card as text, and saves the photo to your pictures folder. A card that has been read stays on screen after it is handed back, until you clear it or read another.
 
 ```sh
 cargo run -p budprachachon-gpui            # with a real reader
@@ -90,12 +96,13 @@ crates/desktop   the GPUI app (binary budprachachon)
 
 ## What has been checked
 
-- Library: 28 tests against the simulated card, and a real card in an Alcor AK9563 reader on Linux (all four kinds of data, 20 full reads in a row with four `scdaemon` processes competing for the reader).
-- App: a real card on an x86_64 Omarchy desktop at phone size. On a Pixel 5 running Omarchy it starts and opens its window; its screen there has not been looked at yet.
+- Library: 30 tests against the simulated card, and a real card in an Alcor AK9563 reader on Linux (all four kinds of data, 20 full reads in a row with four `scdaemon` processes competing for the reader).
+- App: 6 tests that tap, drag and clear through the real view; a real card on an x86_64 Omarchy desktop at phone size (first version of the screen). On a Pixel 5 running Omarchy it starts and opens its window; its screen there has not been looked at yet.
 - Not tried: macOS, Windows, readers other than the one above.
 
 ## Known limits
 
+- Dragging to pick part of a value needs a mouse; a finger drag scrolls the page, so on a phone the chips are the way to take a part.
 - GPUI wraps Thai text only at spaces, so a long Thai word with no space can run past the edge on a narrow screen. It also logs `No segmentation model for complex script: Thai` to stderr; that is harmless.
 - There is no web front end and no `crates/wasm` yet. The core is kept building for WebAssembly so that one can be added; a browser needs its own `Transport` (WebUSB), since PC/SC does not exist there.
 

@@ -18,6 +18,8 @@ pub enum Msg {
     /// A Thai ID card was found and is being read.
     Reading,
     Card(Box<IdCard>),
+    /// The code engraved on the back of the card, if the card gave one.
+    LaserId(Option<String>),
     PhotoProgress(usize, usize),
     Photo(Vec<u8>),
     PhotoFailed,
@@ -109,6 +111,11 @@ fn read<T: Transport>(mut reader: Reader<T>, tx: &Sender<Msg>) {
         Ok(card) => send(tx, Msg::Card(Box::new(card))),
         Err(Error::CardRemoved) => return send(tx, Msg::Removed),
         Err(error) => return send(tx, Msg::Failed(explain(&error))),
+    }
+    match reader.read_laser_id() {
+        Ok(id) => send(tx, Msg::LaserId(Some(id))),
+        Err(Error::CardRemoved) => return send(tx, Msg::Removed),
+        Err(_) => send(tx, Msg::LaserId(None)),
     }
     match reader.read_photo(|done, total| send(tx, Msg::PhotoProgress(done, total))) {
         Ok(jpeg) => send(tx, Msg::Photo(jpeg)),
