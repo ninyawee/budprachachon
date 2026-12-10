@@ -41,7 +41,7 @@ build() {
   else
     # makepkg's flags are for the host's CPU.
     unset CFLAGS CXXFLAGS LDFLAGS RUSTFLAGS
-    tools/build-aarch64.sh "${BUDPRACHACHON_SYSROOT:?set it to a copy of the phone's /usr}" --release --frozen
+    tools/build-aarch64.sh "${BUDPRACHACHON_SYSROOT:?set it to a copy of /usr from the phone}" --release --frozen
     cp "target/$CARCH-unknown-linux-gnu/release/budprachachon" "$srcdir/budprachachon.bin"
   fi
   llvm-strip "$srcdir/budprachachon.bin"
