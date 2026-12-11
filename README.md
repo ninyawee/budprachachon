@@ -52,7 +52,7 @@ One column, for a phone held in one hand with a USB reader attached or a desktop
 - drag across it with a mouse for any stretch of characters
 - tap a chip for the one part a form field wants: title, first name, last name; house number, หมู่, ซอย, ถนน, ตำบล, อำเภอ, จังหวัด without their label words; dates as `15/01/2538`, `15/01/1995` and `1995-01-15`; the ID number without dashes
 
-The bar at the bottom shows what is on the clipboard now, copies the whole card as text, and saves the photo to your pictures folder. A card that has been read stays on screen after it is handed back, until you clear it or read another.
+The bar at the bottom shows what is on the clipboard now, copies the whole card as text, and saves the photo to your pictures folder. Every card read stays in a strip of names at the top, so you can hand a card back, read the next person, and go back to the first. The history lives in memory only: closing the app forgets it, and "ลบใบนี้" forgets one card sooner.
 
 ```sh
 cargo run -p budprachachon-gpui            # with a real reader

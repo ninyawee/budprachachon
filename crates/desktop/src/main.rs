@@ -56,7 +56,8 @@ enum Shown {
     Nothing,
     Reading,
     Failed(SharedString),
-    Card(Box<Loaded>),
+    /// One of `CardView::cards`.
+    Card(usize),
 }
 
 struct Loaded {
@@ -102,6 +103,11 @@ enum Echo {
 
 struct CardView {
     service: Service,
+    /// Every card read since the window opened, oldest first. Kept in
+    /// memory only: closing the window forgets them all.
+    cards: Vec<Loaded>,
+    /// The one of `cards` still in the reader.
+    live: Option<usize>,
     shown: Shown,
     selection: Option<Selection>,
     echo: Option<Echo>,
@@ -132,6 +138,8 @@ impl CardView {
     fn idle(reader: Task<()>) -> Self {
         Self {
             service: Service::Readers(0),
+            cards: Vec::new(),
+            live: None,
             shown: Shown::Nothing,
             selection: None,
             echo: None,
@@ -145,22 +153,27 @@ impl CardView {
             Msg::ServiceDown => self.service = Service::Down,
             Msg::Readers(count) => self.service = Service::Readers(count),
             Msg::Reading => {
-                self.clear();
+                self.put_down();
                 self.shown = Shown::Reading;
             }
             Msg::Card(card) => {
-                self.shown = Shown::Card(Box::new(Loaded {
+                // The same person read again replaces their earlier entry.
+                self.cards.retain(|kept| kept.card.cid != card.cid);
+                self.cards.push(Loaded {
                     card: *card,
                     photo: Photo::Reading(0, 20),
                     laser: Laser::Reading,
                     in_reader: true,
-                }))
+                });
+                let at = self.cards.len() - 1;
+                self.live = Some(at);
+                self.shown = Shown::Card(at);
             }
             Msg::Failed(why) => self.shown = Shown::Failed(why.into()),
-            // A card that was read stays on screen after it is handed back;
-            // only an unfinished read is dropped.
-            Msg::Removed => match &mut self.shown {
-                Shown::Card(loaded) => {
+            // A card that was read stays after it is handed back. An
+            // unfinished or failed read gives way to the last card read.
+            Msg::Removed => {
+                if let Some(loaded) = self.live.take().map(|at| &mut self.cards[at]) {
                     loaded.in_reader = false;
                     if matches!(loaded.photo, Photo::Reading(..)) {
                         loaded.photo = Photo::Failed;
@@ -169,11 +182,13 @@ impl CardView {
                         loaded.laser = Laser::Failed;
                     }
                 }
-                _ => self.shown = Shown::Nothing,
-            },
+                if !matches!(self.shown, Shown::Card(_)) {
+                    self.show_latest();
+                }
+            }
             Msg::LaserId(id) => {
-                if let Shown::Card(loaded) = &mut self.shown {
-                    loaded.laser = id.map_or(Laser::Failed, Laser::Ready);
+                if let Some(at) = self.live {
+                    self.cards[at].laser = id.map_or(Laser::Failed, Laser::Ready);
                 }
             }
             Msg::PhotoProgress(done, total) => self.set_photo(Photo::Reading(done, total)),
@@ -186,16 +201,51 @@ impl CardView {
     }
 
     fn set_photo(&mut self, photo: Photo) {
-        if let Shown::Card(loaded) = &mut self.shown {
-            loaded.photo = photo;
+        if let Some(at) = self.live {
+            self.cards[at].photo = photo;
         }
     }
 
-    fn clear(&mut self) {
-        self.shown = Shown::Nothing;
+    /// The card on screen, if one is.
+    fn loaded(&self) -> Option<&Loaded> {
+        match self.shown {
+            Shown::Card(at) => self.cards.get(at),
+            _ => None,
+        }
+    }
+
+    /// Drops what belonged to the card that was on screen.
+    fn put_down(&mut self) {
         self.selection = None;
         self.echo = None;
         self.echo_fresh = None;
+    }
+
+    fn show(&mut self, at: usize) {
+        if !matches!(self.shown, Shown::Card(now) if now == at) {
+            self.put_down();
+            self.shown = Shown::Card(at);
+        }
+    }
+
+    fn show_latest(&mut self) {
+        self.put_down();
+        self.shown = match self.cards.len() {
+            0 => Shown::Nothing,
+            count => Shown::Card(count - 1),
+        };
+    }
+
+    /// Forgets the card on screen. Only offered once it is out of the reader.
+    fn forget(&mut self) {
+        if let Shown::Card(at) = self.shown {
+            self.cards.remove(at);
+            self.live = match self.live {
+                Some(live) if live > at => Some(live - 1),
+                live => live,
+            };
+            self.show_latest();
+        }
     }
 
     fn copy(&mut self, text: String, cx: &mut Context<Self>) {
@@ -218,7 +268,7 @@ impl CardView {
     }
 
     fn copy_everything(&mut self, cx: &mut Context<Self>) {
-        let Shown::Card(loaded) = &self.shown else {
+        let Some(loaded) = self.loaded() else {
             return;
         };
         let card = &loaded.card;
@@ -240,7 +290,7 @@ impl CardView {
     }
 
     fn save_photo(&mut self, cx: &mut Context<Self>) {
-        let Shown::Card(loaded) = &self.shown else {
+        let Some(loaded) = self.loaded() else {
             return;
         };
         let Photo::Ready(image) = &loaded.photo else {
@@ -334,9 +384,13 @@ impl Render for CardView {
             .text_color(theme.text)
             .font_family("Noto Sans Thai");
         match &self.shown {
-            Shown::Card(loaded) => {
+            Shown::Card(at) => {
+                let loaded = &self.cards[*at];
                 let width = window.viewport_size().width;
                 page.child(self.status(loaded, &theme, cx))
+                    .when(self.cards.len() > 1, |el| {
+                        el.child(self.history(*at, &theme, cx))
+                    })
                     .child(
                         div()
                             .id("page")
@@ -454,7 +508,7 @@ impl CardView {
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let (color, text) = if !loaded.in_reader {
-            (theme.muted, "ถอดบัตรแล้ว · ข้อมูลยังอยู่บนจอ".to_owned())
+            (theme.muted, "ถอดบัตรแล้ว · ข้อมูลยังอยู่จนกว่าจะปิดแอป".to_owned())
         } else if let Photo::Reading(done, total) = loaded.photo {
             (
                 theme.text,
@@ -492,13 +546,66 @@ impl CardView {
                         .flex()
                         .items_center()
                         .text_size(px(13.))
-                        .child("ล้างจอ")
+                        .child("ลบใบนี้")
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.clear();
+                            this.forget();
                             cx.notify();
                         })),
                 )
             })
+    }
+
+    /// Everyone read since the window opened, newest first; tap to go back
+    /// to one.
+    fn history(
+        &self,
+        shown: usize,
+        theme: &Theme,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let pressed = theme.pressed;
+        div()
+            .id("history")
+            .flex_shrink_0()
+            .px_4()
+            .pb_2()
+            .flex()
+            .gap_2()
+            .overflow_x_scroll()
+            .children(self.cards.iter().enumerate().rev().map(|(at, loaded)| {
+                let name = &loaded.card.name_th;
+                let cid = loaded.card.cid.as_str().to_owned();
+                let current = at == shown;
+                div()
+                    .id(("history", at))
+                    .debug_selector(move || format!("history:{cid}"))
+                    .h(px(44.))
+                    .flex_shrink_0()
+                    .pl_1()
+                    .pr_3()
+                    .rounded_xl()
+                    .bg(if current { theme.chip } else { theme.row })
+                    .when(!current, |el| {
+                        el.cursor_pointer()
+                            .text_color(theme.muted)
+                            .active(move |style| style.bg(pressed))
+                    })
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .text_size(px(14.))
+                    .child(div().rounded_md().overflow_hidden().child(photo_frame(
+                        &loaded.photo,
+                        px(28.),
+                        px(36.),
+                        px(0.),
+                    )))
+                    .child(format!("{} {}", name.first, name.last))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.show(at);
+                        cx.notify();
+                    }))
+            }))
     }
 
     fn facts(
@@ -1188,7 +1295,62 @@ mod tests {
         tap(cx, "chip:Name:Jaidee");
         assert_eq!(clipboard(cx), "Jaidee");
         tap(cx, "clear");
-        view.read_with(cx, |view, _| assert!(matches!(view.shown, Shown::Nothing)));
+        view.read_with(cx, |view, _| {
+            assert!(matches!(view.shown, Shown::Nothing));
+            assert!(view.cards.is_empty());
+        });
+    }
+
+    #[gpui::test]
+    fn earlier_cards_stay_to_go_back_to(cx: &mut TestAppContext) {
+        let (view, cx) = sample(cx);
+        let mut reader = Reader::new(
+            MockCard::sample()
+                .with_cid("3100900123455")
+                .with_name_th("นางสาว#มาลี##รักไทย"),
+        )
+        .unwrap();
+        let second = reader.read().unwrap();
+        view.update(cx, |view, cx| {
+            view.apply(Msg::Removed);
+            view.apply(Msg::Reading);
+            view.apply(Msg::Card(Box::new(second.clone())));
+            cx.notify();
+        });
+        cx.run_until_parked();
+        tap(cx, "value:เลขประจำตัวประชาชน");
+        assert_eq!(clipboard(cx), "3-1009-00123-45-5");
+
+        // Going back while the second card's photo is still coming in.
+        tap(cx, "history:1234567890121");
+        tap(cx, "value:เลขประจำตัวประชาชน");
+        assert_eq!(clipboard(cx), "1-2345-67890-12-1");
+        view.update(cx, |view, cx| {
+            view.apply(Msg::PhotoFailed);
+            view.apply(Msg::Removed);
+            cx.notify();
+        });
+        view.read_with(cx, |view, _| {
+            assert!(matches!(view.cards[0].photo, Photo::Ready(_)));
+            assert!(matches!(view.cards[1].photo, Photo::Failed));
+            assert!(matches!(view.shown, Shown::Card(0)));
+        });
+
+        // The same person again takes the place of their earlier read.
+        view.update(cx, |view, cx| {
+            view.apply(Msg::Reading);
+            view.apply(Msg::Card(Box::new(second)));
+            view.apply(Msg::Removed);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        view.read_with(cx, |view, _| assert_eq!(view.cards.len(), 2));
+
+        // Removing one leaves the other.
+        tap(cx, "clear");
+        tap(cx, "value:เลขประจำตัวประชาชน");
+        assert_eq!(clipboard(cx), "1-2345-67890-12-1");
+        assert!(cx.debug_bounds("history:1234567890121").is_none());
     }
 
     #[gpui::test]

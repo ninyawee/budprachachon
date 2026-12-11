@@ -82,13 +82,26 @@ fn run(tx: &Sender<Msg>) {
     }
 }
 
-/// Plays one visit from a simulated card, at the pace of a real reader.
+/// Plays two people handing their cards over in turn, at the pace of a
+/// real reader.
 fn run_demo(tx: &Sender<Msg>) {
     send(tx, Msg::Readers(1));
-    thread::sleep(Duration::from_millis(1500));
-    match Reader::new(Paced(MockCard::sample())) {
-        Ok(reader) => read(reader, tx),
-        Err(error) => send(tx, Msg::Failed(explain(&error))),
+    let second = MockCard::sample()
+        .with_cid("3100900123455")
+        .with_name_th("นางสาว#มาลี##รักไทย")
+        .with_name_en("Miss#Malee##Rakthai")
+        .with_gender("2")
+        .with_birth_date("25330820");
+    for (i, card) in [MockCard::sample(), second].into_iter().enumerate() {
+        if i > 0 {
+            thread::sleep(Duration::from_millis(2500));
+            send(tx, Msg::Removed);
+        }
+        thread::sleep(Duration::from_millis(1500));
+        match Reader::new(Paced(card)) {
+            Ok(reader) => read(reader, tx),
+            Err(error) => send(tx, Msg::Failed(explain(&error))),
+        }
     }
 }
 

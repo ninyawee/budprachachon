@@ -64,6 +64,18 @@ impl MockCard {
         self
     }
 
+    /// `prefix#first#middle#last`
+    pub fn with_name_en(mut self, raw: &str) -> Self {
+        self.set(apdu::NAME_EN, raw);
+        self
+    }
+
+    /// `1` male, `2` female.
+    pub fn with_gender(mut self, raw: &str) -> Self {
+        self.set(apdu::GENDER, raw);
+        self
+    }
+
     /// `YYYYMMDD`, Buddhist Era.
     pub fn with_birth_date(mut self, raw: &str) -> Self {
         self.set(apdu::BIRTH_DATE, raw);

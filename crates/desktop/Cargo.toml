@@ -1,6 +1,6 @@
 [package]
 name = "budprachachon-gpui"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 description = "Touch app that shows what is on a Thai national ID card, for Omarchy Mobile and other Linux phones"
 license = "ISC"

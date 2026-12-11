@@ -28,7 +28,8 @@ Written 2026-12-10. Update it when a decision changes.
 - Dates offer dd/mm/yyyy in พ.ศ. and ค.ศ., and ISO. The birth date also offers the age.
 - The ID number row shows the dashed form; its chip gives the 13 bare digits.
 - The bottom bar always shows what the last action put on the clipboard, then "copy everything" and "save photo". "Save photo" is greyed with its reason while the photo is still being read.
-- A card that was read stays on screen after it leaves the reader, marked as removed, with a "clear" button. (Guess: the card goes back to its owner before the form is finished.) An unfinished read is dropped.
+- A card that was read stays after it leaves the reader, marked as removed. (Guess: the card goes back to its owner before the form is finished.) An unfinished read is dropped.
+- Correction from the user: "keep history until close app". Every card read since the window opened is kept, in a strip of names (newest first) shown once there are two; tapping a name goes back to that card. Reading the same person again replaces their entry. Nothing is written to disk, so closing the app is what forgets; "ลบใบนี้" forgets one card sooner.
 - The laser ID from the back of the card is shown; e-KYC forms ask for it.
 - Cards that are not Thai ID cards are ignored without comment.
 - Light and dark follow the system.
