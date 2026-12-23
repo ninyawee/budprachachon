@@ -13,7 +13,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use budprachachon::{IdCard, Name, ThaiDate, format_laser_id};
+use budprachachon::{Cid, IdCard, Name, ThaiDate, format_laser_id};
 use gpui::{
     Animation, AnimationExt, App, Bounds, ClipboardItem, Context, FontWeight, HighlightStyle, Hsla,
     Image, ImageFormat, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ObjectFit,
@@ -109,6 +109,8 @@ struct CardView {
     /// The one of `cards` still in the reader.
     live: Option<usize>,
     shown: Shown,
+    /// Whether the digits of the ID number are unfolded into what they say.
+    meaning_open: bool,
     selection: Option<Selection>,
     echo: Option<Echo>,
     /// Runs while the echo is fresh, to draw it brighter.
@@ -141,6 +143,7 @@ impl CardView {
             cards: Vec::new(),
             live: None,
             shown: Shown::Nothing,
+            meaning_open: false,
             selection: None,
             echo: None,
             echo_fresh: None,
@@ -216,6 +219,7 @@ impl CardView {
 
     /// Drops what belonged to the card that was on screen.
     fn put_down(&mut self) {
+        self.meaning_open = false;
         self.selection = None;
         self.echo = None;
         self.echo_fresh = None;
@@ -664,6 +668,10 @@ impl CardView {
                 theme,
                 cx,
             ))
+            .child(self.meaning_toggle(theme, cx))
+            .when(self.meaning_open, |el| {
+                el.child(self.meaning(&card.cid, theme, cx))
+            })
             .child(self.fact(
                 "ชื่อตัวและชื่อสกุล",
                 card.name_th.to_string(),
@@ -755,6 +763,129 @@ impl CardView {
                 theme,
                 cx,
             ))
+    }
+
+    /// Folds and unfolds what the digits of the ID number say.
+    fn meaning_toggle(&self, theme: &Theme, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let pressed = theme.pressed;
+        div()
+            .id("meaning")
+            .debug_selector(|| "meaning".to_owned())
+            .min_h(px(44.))
+            .px_4()
+            .rounded_xl()
+            .bg(theme.row)
+            .active(move |style| style.bg(pressed))
+            .cursor_pointer()
+            .flex()
+            .items_center()
+            .justify_between()
+            .text_size(px(15.))
+            .child("เลขแต่ละหลักบอกอะไร")
+            .child(
+                div()
+                    .text_size(px(13.))
+                    .text_color(theme.muted)
+                    .child(if self.meaning_open {
+                        "ซ่อน"
+                    } else {
+                        "แสดง"
+                    }),
+            )
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.meaning_open = !this.meaning_open;
+                this.selection = None;
+                cx.notify();
+            }))
+    }
+
+    /// What each group of digits in the ID number says, one fact a group.
+    fn meaning(&self, cid: &Cid, theme: &Theme, cx: &mut Context<Self>) -> gpui::Div {
+        let meaning = cid.meaning();
+        let group = |label, value: String, note: Option<&'static str>, chips, cx: &mut _| {
+            let note = note.map(|text| (text, theme.muted));
+            self.fact(label, value, px(16.), theme.text, note, chips, theme, cx)
+        };
+        let unknown = || "ไม่ทราบ".to_owned();
+        let digits = cid.as_str();
+        let kind = meaning
+            .kind
+            .map_or_else(unknown, |kind| kind.thai().to_owned());
+
+        let rows = div().flex().flex_col().gap_2().child(group(
+            "หลักที่ 1 · ได้เลขมาอย่างไร",
+            kind,
+            None,
+            vec![chip("เลข", &digits[..1])],
+            cx,
+        ));
+        let rows = if let (Some(office), Some(serial)) = (meaning.office, meaning.serial) {
+            let bangkok = meaning.province.is_some_and(|p| p.code == "10");
+            let (district_label, province_label) = if bangkok {
+                ("เขต", "")
+            } else {
+                ("อำเภอ", "จังหวัด")
+            };
+            let mut place = Vec::new();
+            let mut chips = vec![chip("รหัส", office)];
+            if let Some(d) = meaning.district {
+                place.push(format!("{district_label}{}", d.name_th));
+                chips.push(chip(district_label, d.name_th));
+            }
+            if let Some(p) = meaning.province {
+                place.push(format!("{province_label}{}", p.name_th));
+                chips.push(chip("จังหวัด", p.name_th));
+            }
+            let note = match meaning.district {
+                Some(d) if d.old => Some("รหัสเก่า"),
+                None if bangkok => Some("ไม่ใช่รหัสเขต"),
+                None if !place.is_empty() => Some("ไม่ใช่รหัสอำเภอ"),
+                _ => None,
+            };
+            let place = if place.is_empty() {
+                unknown()
+            } else {
+                place.join(" ")
+            };
+            rows.child(group(
+                "หลักที่ 2-5 · สำนักทะเบียนที่ออกเลข",
+                place,
+                note,
+                chips,
+                cx,
+            ))
+            .child(group(
+                "หลักที่ 6-12 · ลำดับที่สำนักทะเบียนกำหนด",
+                serial,
+                None,
+                Vec::new(),
+                cx,
+            ))
+        } else {
+            rows.child(group(
+                "หลักที่ 2-12",
+                digits[1..12].to_owned(),
+                Some("เลขที่ขึ้นต้นด้วย 00 แบ่งหลักต่างออกไป"),
+                Vec::new(),
+                cx,
+            ))
+        };
+        rows.child(group(
+            "หลักที่ 13 · เลขตรวจสอบว่าพิมพ์ถูก",
+            meaning.check_digit.to_string(),
+            None,
+            Vec::new(),
+            cx,
+        ))
+        .child(
+            div()
+                .px_4()
+                .pb_1()
+                .text_size(px(13.))
+                .text_color(theme.muted)
+                .child("เลขนี้ไม่ใช่หลักฐานสัญชาติ")
+                .child("ที่เกิด หรือที่อยู่"),
+        )
     }
 
     /// One fact from the card: its value, then its parts as chips.
@@ -1246,6 +1377,60 @@ mod tests {
         assert_eq!(clipboard(cx), "15/01/2538");
         tap(cx, "chip:เลขหลังบัตร (Laser ID):ME0123456789");
         assert_eq!(clipboard(cx), "ME0123456789");
+    }
+
+    /// Reads another card in place of the one on screen.
+    fn swap_card(view: &gpui::Entity<CardView>, cx: &mut VisualTestContext, cid: &str) {
+        let mut reader = Reader::new(MockCard::sample().with_cid(cid)).unwrap();
+        let card = reader.read().unwrap();
+        view.update(cx, |view, cx| {
+            view.apply(Msg::Removed);
+            view.apply(Msg::Reading);
+            view.apply(Msg::Card(Box::new(card)));
+            cx.notify();
+        });
+        cx.run_until_parked();
+    }
+
+    const KIND: &str = "value:หลักที่ 1 · ได้เลขมาอย่างไร";
+    const OFFICE: &str = "value:หลักที่ 2-5 · สำนักทะเบียนที่ออกเลข";
+
+    #[gpui::test]
+    fn the_digits_unfold_and_copy(cx: &mut TestAppContext) {
+        let (view, cx) = sample(cx);
+        swap_card(&view, cx, "3100900123455");
+        assert!(cx.debug_bounds(KIND).is_none());
+        tap(cx, "meaning");
+        tap(cx, KIND);
+        assert_eq!(
+            clipboard(cx),
+            "ตอนเริ่มให้เลข มีชื่อในทะเบียนบ้านอยู่แล้ว (ถึง 31 พ.ค. 2527)"
+        );
+        tap(cx, OFFICE);
+        assert_eq!(clipboard(cx), "เขตพระโขนง กรุงเทพมหานคร");
+        tap(cx, "chip:หลักที่ 2-5 · สำนักทะเบียนที่ออกเลข:1009");
+        assert_eq!(clipboard(cx), "1009");
+        tap(cx, "value:หลักที่ 6-12 · ลำดับที่สำนักทะเบียนกำหนด");
+        assert_eq!(clipboard(cx), "0012345");
+        tap(cx, "value:หลักที่ 13 · เลขตรวจสอบว่าพิมพ์ถูก");
+        assert_eq!(clipboard(cx), "5");
+        tap(cx, "meaning");
+        assert!(cx.debug_bounds(KIND).is_none());
+    }
+
+    #[gpui::test]
+    fn another_card_starts_folded(cx: &mut TestAppContext) {
+        let (view, cx) = sample(cx);
+        tap(cx, "meaning");
+        // 2345 is no district's code, so only the province is named.
+        tap(cx, OFFICE);
+        assert_eq!(clipboard(cx), "จังหวัดตราด");
+        swap_card(&view, cx, "0010040000001");
+        assert!(cx.debug_bounds(KIND).is_none());
+        tap(cx, "meaning");
+        assert!(cx.debug_bounds(OFFICE).is_none());
+        tap(cx, "value:หลักที่ 2-12");
+        assert_eq!(clipboard(cx), "01004000000");
     }
 
     #[gpui::test]

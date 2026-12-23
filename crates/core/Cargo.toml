@@ -1,6 +1,6 @@
 [package]
 name = "budprachachon"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 description = "Read Thai national ID cards (บัตรประชาชน) from a smart card reader"
 license = "ISC"
@@ -26,6 +26,7 @@ pcsc = { version = "2.9", optional = true }
 
 [dev-dependencies]
 budprachachon = { path = ".", features = ["mock"] }
+serde_json = "1"
 
 [[example]]
 name = "read"

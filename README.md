@@ -44,6 +44,34 @@ cargo run --example read photo.jpg   # and save the photo
 cargo run --example watch            # print reader and card events
 ```
 
+### What the 13 digits mean
+
+```rust
+let cid = budprachachon::Cid::parse("3-1009-00123-45-5").unwrap(); // an invented number
+let meaning = cid.meaning();
+meaning.kind;      // digit 1: how the number was given, in Thai and English
+meaning.province;  // digits 2-3: กรุงเทพมหานคร, Bangkok
+meaning.district;  // digits 2-5: พระโขนง, Phra Khanong
+```
+
+```sh
+cargo run --example meaning 3-1009-00123-45-5   # no card or reader needed
+```
+
+What the number does not say:
+
+- **Nationality.** Digit 1 says how the number was given. It does not prove that the holder is Thai, or is not. `may_be_non_thai()` says whether the rules give that kind of number to non-Thai people too.
+- **Place of birth, or home.** Digits 2-5 are the registration office that gave the number. Numbers were first given in 1984 to people already in a house register, wherever they lived then, and some provinces have been split since.
+
+`district` is `None` when the office is not a district's: municipalities have registration offices with codes of their own. A district code from before a province was split is found and marked `old`. Numbers starting with `00`, given to foreign workers and their children, are laid out in another way, so no office or place is given for them.
+
+`Province` and `District` can be looked up by code or listed. `address.find_province()` and `address.find_district()` give the codes for the address on the card, only when the names match today's official ones exactly. The one exception is `อำเภอเมือง` alone, which is the province's capital district.
+
+Sources:
+
+- Digits: clause 152 of the Central Registration Office's regulation on civil registration, B.E. 2535 ([Royal Gazette](http://www.ratchakitcha.soc.go.th/DATA/PDF/2551/E/180/1.PDF), 26 November 2008). The 1984 start for kinds 1 and 2 is from the Department of Provincial Administration's [page on the 13 digits](https://web.archive.org/web/20121112160022/http://stat.bora.dopa.go.th/fop/pid13.htm). Kind 0 is from the 2019 regulation on [records of people without civil registration status](https://web.archive.org/web/2020id_/http://www.ratchakitcha.soc.go.th/DATA/PDF/2562/E/158/T_0017.PDF). The layout of numbers starting with `00` is from clause 6 of the 2018 regulation on [registers and cards of foreign workers](https://www.bora.dopa.go.th/wp-content/uploads/2022/01/rules61.pdf).
+- Places: the Department of Provincial Administration (กรมการปกครอง), [places](https://stat.bora.dopa.go.th/dload/ccaatt.xlsx) and [registration offices](https://stat.bora.dopa.go.th/dload/rcode.xlsx), 1 September 2023: 77 provinces, 928 districts and 26 old district codes. The department states no licence; only codes and official names were taken.
+
 ## The app
 
 One column, for a phone held in one hand with a USB reader attached or a desktop beside a form. Insert a card and it is drawn at the top, to check against the plastic. Below it, every fact copies three ways:
@@ -51,6 +79,8 @@ One column, for a phone held in one hand with a USB reader attached or a desktop
 - tap the value for all of it
 - drag across it with a mouse for any stretch of characters
 - tap a chip for the one part a form field wants: title, first name, last name; house number, หมู่, ซอย, ถนน, ตำบล, อำเภอ, จังหวัด without their label words; dates as `15/01/2538`, `15/01/1995` and `1995-01-15`; the ID number without dashes
+
+Under the ID number, "เลขแต่ละหลักบอกอะไร" unfolds what each group of digits says. It copies the same way.
 
 The bar at the bottom shows what is on the clipboard now, copies the whole card as text, and saves the photo to your pictures folder. Every card read stays in a strip of names at the top, so you can hand a card back, read the next person, and go back to the first. The history lives in memory only: closing the app forgets it, and "ลบใบนี้" forgets one card sooner.
 
@@ -96,8 +126,8 @@ crates/desktop   the GPUI app (binary budprachachon)
 
 ## What has been checked
 
-- Library: 30 tests against the simulated card, and a real card in an Alcor AK9563 reader on Linux (all four kinds of data, 20 full reads in a row with four `scdaemon` processes competing for the reader).
-- App: 6 tests that tap, drag and clear through the real view; a real card on an x86_64 Omarchy desktop at phone size (first version of the screen). On a Pixel 5 running Omarchy it starts and opens its window; its screen there has not been looked at yet.
+- Library: 45 tests against the simulated card, and a real card in an Alcor AK9563 reader on Linux (all four kinds of data, 20 full reads in a row with four `scdaemon` processes competing for the reader).
+- App: 9 tests that tap, drag, unfold and clear through the real view; a real card on an x86_64 Omarchy desktop at phone size (first version of the screen). The unfolded digits were looked at 360 wide with the simulated card only. On a Pixel 5 running Omarchy it starts and opens its window; its screen there has not been looked at yet.
 - Not tried: macOS, Windows, readers other than the one above.
 
 ## Known limits
@@ -109,6 +139,8 @@ crates/desktop   the GPUI app (binary budprachachon)
 ## Credits
 
 The card's command set was worked out by the Thai open-source community, by way of [pythaiidcard](https://github.com/ninyawee/pythaiidcard), [bouroo's reader gist](https://gist.github.com/bouroo/8b34daf5b7deed57ea54819ff7aeef6e) and [lab-python3-th-idcard](https://github.com/pstudiodev1/lab-python3-th-idcard).
+
+The idea of reading meaning out of the number came from [national-id-meaning](https://github.com/heypoom/national-id-meaning); no text or data is from there.
 
 ## License
 

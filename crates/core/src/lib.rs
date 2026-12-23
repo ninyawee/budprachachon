@@ -18,11 +18,15 @@
 //! # Ok(()) }
 //! # #[cfg(not(feature = "pcsc"))] fn main() {}
 //! ```
+//!
+//! [`Cid::meaning`] says what the digits of an ID number mean, card or no card.
 
 mod apdu;
 mod date;
 mod error;
+mod meaning;
 mod model;
+mod places;
 mod reader;
 mod tis620;
 
@@ -33,6 +37,8 @@ pub mod pcsc;
 
 pub use date::ThaiDate;
 pub use error::Error;
+pub use meaning::{Meaning, NumberKind};
 pub use model::{Address, AddressField, Cid, Gender, IdCard, Name, Nhso, format_laser_id};
+pub use places::{District, Province};
 pub use reader::{Reader, Transport, TransportError};
 pub use tis620::decode as decode_tis620;
